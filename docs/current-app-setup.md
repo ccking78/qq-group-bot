@@ -1,6 +1,6 @@
 # 当前应用的本机配置与启动
 
-2026-10-19：群聊小助手已通过真实 QQ 群问答验证。用户已将机器人加入本人担任群主的测试群；该应用使用 WebSocket。111 项离线测试通过。
+2026-10-19：群聊小助手已通过真实 QQ 群问答验证。用户已将机器人加入本人担任群主的测试群；该应用使用 WebSocket。当前源码 128 项离线测试通过。
 
 ## 已完成的本机配置
 
@@ -8,13 +8,13 @@
 - 从真实官方 GROUP_AT_MESSAGE_CREATE 事件完成一次性口令验证，保存一个群的绑定回执，并将官方 group_openid 合入本机配置。
 - 用户保存并替换 DeepSeek API Key。当前使用 openai 接口、https://api.deepseek.com、deepseek-flash，thinking=disabled。
 - 独立模型小请求返回 200；群内问答返回 200，QQ 状态为 submitted，用户确认收到回复。
-- 本轮一次性验证进程已退出，单实例锁已释放。当前没有常驻聊天进程，也没有 ECS 部署。
+- 第五批已迁移到 ECS 并通过一次真实群内回复；当前服务器正式入口为停止状态，没有常驻进程。服务器卷保存最新去重状态，本机快照仍停留在迁移前。
 
 本机配置在 deploy/private/：app.json、qq.env、group-enrollment.json、local-settings.json、proxy.env 和 state/。Windows 私有目录已设置并核对 NTFS 权限，仅当前用户和 SYSTEM 可访问；文件同时被 Git 与 Docker 构建上下文忽略。迁移时仍须重新检查目标文件权限。
 
 ## 后续手动启动与停止
 
-以下为本机持续运行入口，须由明确的启动操作执行：
+以下保留本机入口供回退参考。迁移后不要直接与服务器双开；回退前须停 ECS，并先迁回最新状态，再明确启动：
 
 ```powershell
 Set-Location 'F:\ChatGPT\qq-group-bot\nonebot-pilot'
@@ -41,4 +41,4 @@ Set-Location 'F:\ChatGPT\qq-group-bot\nonebot-pilot'
 
 当前应用允许未认证管理员在本人担任群主的群内使用；这里只记录该账户所见界面和已验证的测试群。公开服务及其他群资格需另行核实。
 
-ECS 部署草案仍未执行。迁移时保留事件去重和不确定发送状态；出现 uncertain 时保持停止并核查平台实际结果，不清库重放。Gemini 反代保留双接口支持，尚未真实联调。
+ECS 部署和一次性真实问答已通过，详见 ecs-verification-2026-10-19.md；常驻及高峰验证仍未完成。迁移时保留事件去重和不确定发送状态；出现 uncertain 时保持停止并核查平台实际结果，不清库重放。Gemini 反代保留双接口支持，尚未真实联调。
