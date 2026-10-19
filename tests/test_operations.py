@@ -136,6 +136,9 @@ def test_latch_survives_journal_expiry_and_cannot_be_cleared_while_live(state):
     assert ops.pause_state(directory) == 'uncertain_send'
     journal.clock = lambda: 1e11
     journal.cleanup()
+    assert journal.uncertain() and ops.pause_state(directory) == 'uncertain_send'
+    journal.mark('event-hash', 'failed')
+    journal.cleanup()
     assert not journal.uncertain() and ops.pause_state(directory) == 'uncertain_send'
     with exclusive_state(directory):
         with pytest.raises(sqlite3.OperationalError):
@@ -223,3 +226,15 @@ def test_runtime_reconnect_reactivates_but_uncertain_send_remains_paused(tmp_pat
         await hooks['on_shutdown']()
         assert not ops.status(tmp_path)['runtime']['connected']
     asyncio.run(scenario())
+
+
+def test_expired_crash_dispatch_still_latches_before_network(tmp_path, monkeypatch):
+    from qq_pilot import runtime
+    journal = Journal(tmp_path / 'events.sqlite3', clock=lambda: 100.0)
+    journal.claim('event-hash', 'body-hash', 'room-hash', 'member-hash')
+    journal.mark('event-hash', 'dispatching')
+    monkeypatch.setattr(runtime, 'prepare', lambda *args: pytest.fail('must not connect'))
+    with pytest.raises(RuntimeError, match='runtime_paused'):
+        runtime.run_live({'state_directory': str(tmp_path)}, 'synthetic-app', 'synthetic-secret', None)
+    assert ops.status(tmp_path)['journal_counts']['uncertain'] == 1
+    assert ops.pause_state(tmp_path) == 'uncertain_send'

@@ -121,12 +121,12 @@ def test_unknown_send_persists_pause_and_no_replay(policy):
     fresh=GroupChat('test-app',['allowed-group'],reopened,core.answer,lambda:now[0]);assert not fresh.activate()
     assert len(calls)==len(sends)==1
 
-def test_crash_dispatching_and_expiry(policy):
+def test_crash_dispatching_survives_expiry_until_review(policy):
     core,bot,now,_,_=policy
     run(core.handle(bot,event()));
     with core.journal.connect() as db:db.execute("UPDATE events SET status='dispatching'")
     reopened=Journal(core.journal.path,lambda:now[0]);assert reopened.uncertain()
-    now[0]+=30*86400+1;reopened.cleanup();assert not reopened.uncertain()
+    now[0]+=30*86400+1;reopened.cleanup();assert reopened.uncertain()
 
 def test_model_failure_is_not_retried(policy):
     core,bot,_,calls,sends=policy
@@ -291,3 +291,14 @@ def test_real_framework_dispatch_uses_runtime_matcher(tmp_path, monkeypatch):
     assert model_calls == [('合成问题', [])]
     assert len(sends) == 1 and sends[0]['group_openid'] == 'allowed-group'
     assert sends[0]['msg_id'] == 'synthetic-message' and sends[0]['content'] == '合成框架回答'
+
+
+@pytest.mark.parametrize('completed_status', ['submitted', 'failed', 'canceled'])
+def test_completed_journal_records_still_expire_after_30_days(policy, completed_status):
+    core, _, now, _, _ = policy
+    core.journal.claim('event-hash', 'body-hash', 'room-hash', 'member-hash')
+    core.journal.mark('event-hash', completed_status)
+    now[0] += 30 * 86400 + 1
+    core.journal.cleanup()
+    with core.journal.connect() as db:
+        assert db.execute('SELECT count(*) FROM events').fetchone()[0] == 0

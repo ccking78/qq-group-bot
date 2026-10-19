@@ -30,7 +30,7 @@ class Journal:
             finally:db.close()
         return connection()
     def cleanup(self):
-        with self.connect() as db:db.execute('DELETE FROM events WHERE expires<=?',(self.clock(),))
+        with self.connect() as db:db.execute("DELETE FROM events WHERE expires<=? AND status NOT IN ('uncertain','dispatching')",(self.clock(),))
     def uncertain(self):
         with self.connect() as db:return bool(db.execute("SELECT 1 FROM events WHERE status='uncertain' LIMIT 1").fetchone())
     def claim(self,key,body,room,member):
