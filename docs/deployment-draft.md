@@ -2,11 +2,11 @@
 
 2026-10-19。目标仍为 Ubuntu 22.04 + Docker Compose + Nginx + Node.js + SQLite。用户通过可信 Workbench 回传单次快照：总内存 1736 MiB、MemAvailable 1079 MiB、无 swap；根盘剩余约 34 GiB；Docker 29.9.0、Compose v5.6.0；原有容器约 44 MiB。该快照不代表业务高峰容量或长期共存验收。
 
-本批已经在独立目录部署镜像并完成一次实际群内回复；正式入口恢复为停止状态，详见 [ECS 验证记录](ecs-verification-2026-10-19.md)。
+第五批完成独立部署和单次回复后停止；第八批现已安装并启用常驻守护，两次真实回复和服务重启均通过。当前结果见 [第八批云端验收](ecs-continuous-verification-2026-10-19.md)，第五批历史结果保留于 [ECS 验证记录](ecs-verification-2026-10-19.md)。
 
 官方主机指纹已经从 Workbench 核对，单独保存本机；不关闭 StrictHostKeyChecking。临时部署凭据及实际地址只在本机私有任务目录保存，不写入仓库。服务器使用 OpenSSH 8.9；该版本的 expiry-time 使用服务器本地时间的数字格式，不接受 Z 后缀。应从同一 UTC 到期时刻转换，不能延长原授权。[OpenSSH 8.9 解析实现](https://github.com/openssh/openssh-portable/blob/V_8_9_P1/misc.c#L2271)
 
-第六批已准备常驻守护与离线运维工具，但本机开发完成不等于已在服务器启用。后续安装、保护阈值、状态和备份边界见 [常驻运行手册](continuous-operation.md)。
+第六批准备的常驻守护与离线运维工具已在第八批实装。安装、保护阈值、状态和备份边界见 [常驻运行手册](continuous-operation.md)。
 
 ## 在 ECS 外构建
 
@@ -20,7 +20,7 @@ GitHub 的 Container checks 工作流在 Linux runner 上构建运行镜像和�
 python -B scripts/verify_container.py --work-directory 'F:\ChatGPT\work\qq-container-check'
 ```
 
-## 停止本机并导出配置
+## 首次迁移参考：停止本机并导出配置
 
 确认本机聊天进程已停止后，在项目目录执行：
 
@@ -30,7 +30,7 @@ python -B -m qq_pilot.migration export
 
 结果只写入 deploy/private/ecs-export/：credentials.json、settings.json、events.sqlite3 和格式回执。QQ 与模型凭据保存在 JSON 中，不经 shell 插值；group_openid 沿用已验证的单群绑定，状态路径改为 /var/lib/qq-pilot。私有字段不额外导出。导出过程持有单实例锁，以 SQLite backup 保存一致快照；有 generating、dispatching 或 uncertain 状态时拒绝导出，不替用户改状态。目标已存在时不覆盖。目录包含真实凭据，不能提交、加入镜像或公开分享。
 
-## 服务器落地顺序
+## 首次迁移参考：服务器落地顺序
 
 1. 核对现有网站健康、容器状态、内存与磁盘。为机器人使用新的独立目录；确认没有覆盖已有服务的目录、容器或卷。
 2. 传输通过 CI 的镜像归档、校验文件和公开部署文件；核验 SHA256 后 docker load。部署时只用 --no-build 和 --pull never，不在服务器编译依赖或更新原有镜像。
@@ -44,6 +44,7 @@ Compose 不发布任何宿主机端口，不挂载网站目录或数据库，不
 ## 停止与状态保留
 
 ```sh
+systemctl stop qq-pilot-guard.service
 docker compose --project-name qq-pilot -f deploy/compose.yaml --profile manual stop qq-pilot
 ```
 

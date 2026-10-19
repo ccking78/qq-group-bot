@@ -4,6 +4,8 @@
 
 第七批补充独立 Ubuntu 22.04 的真实系统服务演练，以及主进程异常退出后的持久暂停。具体范围见 [系统服务演练](service-rehearsal.md)。用户 ECS 操作仍搁置。
 
+第八批已在用户 ECS 安装并启用守护，首次启动与受控服务重启后各完成一次真实回复。当前状态见 [第八批云端验收](ecs-continuous-verification-2026-10-19.md)；下文保留最初准备与安装顺序，真实整机重启及长期高峰仍待验收。
+
 ## 运行结构
 
 ```text
@@ -61,15 +63,15 @@ python -B scripts/run_guardian.py --config GUARD_CONFIG --status
 
 解除运行时暂停使用 clear-pause --acknowledge-reviewed，仍须停止并核查；有 generating、dispatching 或 uncertain 时拒绝解除，不提供把 uncertain 批量改成 submitted 的捷径。宿主机解除暂停使用 run_guardian.py --clear-halt --acknowledge-reviewed；要求机器人已停、网站健康、资源足够且守护进程锁可用，不清除运行时暂停和恢复次数。这两个操作都不启动机器人。
 
-## 后续服务器批次，当前搁置
+## 服务器安装顺序（第八批已实装）
 
-完整安装和启用在后续云端批次执行。以下准备顺序不要求用户现在操作：
+第八批已执行以下安装和启用顺序。实际目录为 /opt/qq-group-bot-pilot/source/deploy，unit 的配置参数已渲染到 source/deploy/private/guardian.json；不需要移动原有凭据。
 
 1. 先复核网站基线、Docker 和可用资源；停止旧机器人和守护；对 ECS 上最新状态进行离线备份。保留原有网站和状态卷，禁止 down -v。
-2. 传输经 CI 校验的 batch6 镜像及部署文件，核验 SHA256；仅 docker load，不在 ECS 上构建。用原 qq-pilot 项目与状态卷，显式 QQ_ENABLE_LIVE=1 执行 create --no-build --pull never，先创建为停止状态。
+2. 传输经 CI 校验的版本镜像及部署文件（第八批使用 batch7），核验 SHA256；仅 docker load，不在 ECS 上构建。用原 qq-pilot 项目与状态卷，显式 QQ_ENABLE_LIVE=1 执行 create --no-build --pull never，先创建为停止状态。
 3. 将 deploy/guardian.example.json 复制到服务器私有 guardian.json，填入新机器人容器及现有网站的完整 ID。重建任一容器后 ID 都须重新核对。配置目录仅 root 可遍历；建立 root 所有、700 的 /opt/qq-group-bot-pilot/guardian。先只校验配置及离线镜像状态。
 4. 检查 qq-pilot-guard.service 的固定路径，安装到 systemd；核验 unit 后再创建 guardian/armed、enable 并启动。未安装/未 enable/未 armed 时不会参加开机启动。单纯 Compose 仍默认 QQ_ENABLE_LIVE=0。
-5. 首次短窗口核对新群问答、实际容器资源、守护进程额外开销、网站健康/延时；再进行长期与高峰观察。本批没有开启该观察，也没有创建定时通知。
+5. 首次短窗口核对新群问答、实际容器资源、守护进程额外开销、网站健康/延时；再进行长期与高峰观察。第八批仅完成短时共存观察，尚未完成 24 小时观察，也没有创建定时通知。
 
 日常停止应先 systemctl stop qq-pilot-guard，再按需离线备份。停止服务后容器状态卷保留。撤销开机启动需 disable 服务并移除 armed 标记；不卸载 Docker、不改网站服务。Docker daemon 的单独重启可能停止依赖的守护服务，须核查并受控启动守护，不能假定其自动恢复；宿主机正常开机由 enable 的 unit 启动。
 
@@ -79,4 +81,4 @@ systemd 使用 Type=exec、停止后的 ExecStopPost、Restart=no、受限资源
 
 本机测试覆盖恢复后去重、校验和篡改、非覆盖、进程锁、持久暂停、断线重连、心跳失效、资源异常、限次恢复、启动前网站等待、固定容器操作范围和停止失败。Linux CI 另验证实际只读非 root 容器中的状态/备份/恢复及既有资源限制；使用合成配置且运行时断网。
 
-尚待云端：安装/启用 unit、真实开机自启、守护自身异常退出后的目标容器停止、QQ 长连恢复、真实资源峰值与 24 小时高峰共存验收。任何这类结果都不在本批宣称已通过。
+第八批已在 ECS 验证 unit 安装/启用、QQ 就绪、两次真实回复、服务重启恢复和最新去重库保留。真实整机开机、云端强制终止保护、长连网络故障及 24 小时高峰共存仍未验收；独立 CI 的演练不能代替这些目标机结果。
