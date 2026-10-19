@@ -14,7 +14,7 @@ RuntimeDirectory=qq-pilot-guard
 RuntimeDirectoryMode=0700
 Environment=DOCKER_CONFIG=/run/qq-pilot-guard PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 QQ_ENABLE_LIVE=1
 ExecStart=/usr/bin/python3 -B /opt/qq-group-bot-pilot/source/scripts/run_guardian.py --config /opt/qq-group-bot-pilot/deploy/private/guardian.json --run
-ExecStopPost=/usr/bin/python3 -B /opt/qq-group-bot-pilot/source/scripts/run_guardian.py --config /opt/qq-group-bot-pilot/deploy/private/guardian.json --stop
+ExecStopPost=/usr/bin/python3 -B /opt/qq-group-bot-pilot/source/scripts/run_guardian.py --config /opt/qq-group-bot-pilot/deploy/private/guardian.json --service-stop
 Restart=no
 TimeoutStopSec=120
 UMask=0077

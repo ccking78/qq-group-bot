@@ -1,5 +1,6 @@
 """Build and verify containers using synthetic credentials and no network at runtime."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -8,7 +9,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 ROOT=Path(__file__).resolve().parents[1]
-IMAGE='qq-group-bot-pilot:batch6'
+IMAGE='qq-group-bot-pilot:batch7'
 
 
 def main():
@@ -21,8 +22,8 @@ def main():
     def run(command,capture=False):
         return subprocess.run(command,cwd=ROOT,env=environment,check=True,text=True,capture_output=capture)
     run(['docker','build','--platform','linux/amd64','-f','deploy/Dockerfile','-t',IMAGE,'.'])
-    run(['docker','build','--platform','linux/amd64','-f','deploy/Dockerfile.test','-t','qq-pilot-checks:batch6','.'])
-    run(['docker','run','--rm','--network','none','--read-only','--tmpfs','/tmp:size=64m,mode=1777','--memory','512m','--memory-swap','512m','--pids-limit','64','--cap-drop','ALL','--security-opt','no-new-privileges:true','qq-pilot-checks:batch6'])
+    run(['docker','build','--platform','linux/amd64','-f','deploy/Dockerfile.test','-t','qq-pilot-checks:batch7','.'])
+    run(['docker','run','--rm','--network','none','--read-only','--tmpfs','/tmp:size=64m,mode=1777','--memory','512m','--memory-swap','512m','--pids-limit','64','--cap-drop','ALL','--security-opt','no-new-privileges:true','qq-pilot-checks:batch7'])
     project='qq-container-check-'+secrets.token_hex(6)
     with TemporaryDirectory(prefix=project+'-',dir=args.work_directory) as temporary:
         fixture=Path(temporary)
@@ -39,6 +40,9 @@ def main():
         compose=['docker','compose','--project-name',project,'--env-file',str(empty),'-f',str(config),'--profile','manual']
         try:
             run(compose+['config','--quiet'])
+            expected_runtime = hashlib.sha256((ROOT/'qq_pilot/runtime.py').read_bytes()).hexdigest()
+            code_identity = "import hashlib; from pathlib import Path; assert hashlib.sha256(Path('/app/qq_pilot/runtime.py').read_bytes()).hexdigest() == " + repr(expected_runtime) + "; print('Exported runtime matches production source; lab fixture excluded.')"
+            run(compose+['run','--rm','--no-deps','--pull','never','-T','--entrypoint','python','qq-pilot','-B','-c',code_identity])
             smoke="import json,os; from qq_pilot.credentials import read_runtime_credentials; from qq_pilot.group import Journal; assert os.getuid()==10001; c=read_runtime_credentials(os.environ); assert c['MODEL_API_KEY']=='synthetic_not_live'; assert json.load(open(os.environ['QQ_SETTINGS_FILE']))['groups']==['synthetic-group']; assert not os.access('/app',os.W_OK); j=Journal('/var/lib/qq-pilot/events.sqlite3'); assert not j.uncertain(); print('Non-root mounted-file credentials and writable state volume verified.')"
             run(compose+['run','--rm','--no-deps','--pull','never','-T','--entrypoint','python','qq-pilot','-B','-c',smoke])
             # Operational commands must work from the actual non-root, read-only image.

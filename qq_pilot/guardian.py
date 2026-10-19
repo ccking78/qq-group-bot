@@ -19,7 +19,7 @@ from .state import exclusive_state
 
 REASONS = frozenset({'low_memory', 'website_unhealthy', 'website_changed', 'bot_oom',
                      'runtime_paused', 'runtime_stale', 'qq_disconnected', 'restart_budget',
-                     'bot_stopped', 'inspection_failed', 'guardian_error', 'scope_mismatch'})
+                     'bot_stopped', 'inspection_failed', 'guardian_error', 'guardian_failed', 'scope_mismatch'})
 
 
 @dataclass(frozen=True)
@@ -309,6 +309,29 @@ class Guardian:
                 return self.halt('guardian_error')
 
 
+def service_stop(config, environment):
+    """Called by systemd after the main process has exited, including SIGKILL."""
+    try:
+        with exclusive_state(config.control_directory):
+            result = environment.get('SERVICE_RESULT')
+            if result == 'success':
+                Docker(config).stop()
+                return 'stopped'
+            # Keep the original protective cause when the guard deliberately exited nonzero.
+            path = config.control_directory / 'halt.json'
+            reason = 'guardian_failed'
+            if path.exists():
+                value = read_object(path)
+                if value.get('format') != 1 or value.get('reason') not in REASONS:
+                    raise ValueError('invalid_halt_metadata')
+                reason = value['reason']
+            return Guardian(config).halt(reason)
+    except Exception:
+        # A corrupt/unwritable latch must not bypass the bounded, scope-checked stop.
+        Docker(config).stop()
+        raise
+
+
 def guard_status(config):
     directory = config.control_directory
     result = {'format': 1, 'armed': (directory / 'armed').is_file(), 'halt_reason': None, 'guard': None}
@@ -345,11 +368,12 @@ def main(argv=None):
     parser.add_argument('--status', action='store_true')
     parser.add_argument('--run', action='store_true')
     parser.add_argument('--stop', action='store_true')
+    parser.add_argument('--service-stop', action='store_true')
     parser.add_argument('--clear-halt', action='store_true')
     parser.add_argument('--acknowledge-reviewed', action='store_true')
     args = parser.parse_args(argv)
     config = GuardConfig.load(args.config)
-    if sum((args.status, args.run, args.stop, args.clear_halt)) > 1:
+    if sum((args.status, args.run, args.stop, args.service_stop, args.clear_halt)) > 1:
         raise ValueError('choose_one_action')
     if args.status:
         print(json.dumps(guard_status(config), sort_keys=True))
@@ -365,6 +389,9 @@ def main(argv=None):
             # This does not clear a runtime uncertain latch or erase the recovery budget.
             (config.control_directory / 'halt.json').unlink(missing_ok=True)
         print('已解除已核查的宿主机暂停；未启动服务，未修改运行时状态或恢复次数。')
+    elif args.service_stop:
+        result = service_stop(config, os.environ)
+        print('服务停止后处理完成；结果：' + result)
     elif args.stop:
         Docker(config).stop()
         print('已请求停止已核验的机器人容器。')

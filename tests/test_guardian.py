@@ -385,3 +385,50 @@ def test_guard_status_rejects_extra_fields_and_untrusted_reason(setup):
     write_json(path, value)
     with pytest.raises(ValueError, match='invalid_guard_status'):
         guard.guard_status(instance.config)
+
+
+@pytest.mark.parametrize('result', ['signal', 'exit-code', 'timeout', 'oom-kill', None])
+def test_abnormal_systemd_exit_latches_and_stops_only_bot(setup, monkeypatch, result):
+    instance, docker, _ = setup
+    monkeypatch.setattr(guard, 'Docker', lambda *args: docker)
+    assert guard.service_stop(instance.config, {'SERVICE_RESULT': result}) == 'guardian_failed'
+    assert read_object(instance.halt_path)['reason'] == 'guardian_failed'
+    assert docker.actions == [('stop', BOT)]
+    docker.actions.clear()
+    assert instance.run() == 'runtime_paused'
+    assert docker.actions == []
+
+
+def test_normal_systemd_stop_does_not_create_fault_latch(setup, monkeypatch):
+    instance, docker, _ = setup
+    monkeypatch.setattr(guard, 'Docker', lambda *args: docker)
+    assert guard.service_stop(instance.config, {'SERVICE_RESULT': 'success'}) == 'stopped'
+    assert not instance.halt_path.exists()
+    assert docker.actions == [('stop', BOT)]
+
+
+def test_systemd_cleanup_preserves_original_protection_reason(setup, monkeypatch):
+    instance, docker, _ = setup
+    instance.halt('website_unhealthy')
+    monkeypatch.setattr(guard, 'Docker', lambda *args: docker)
+    assert guard.service_stop(instance.config, {'SERVICE_RESULT': 'exit-code'}) == 'website_unhealthy'
+    assert read_object(instance.halt_path)['reason'] == 'website_unhealthy'
+
+
+def test_systemd_post_stop_template_uses_fault_aware_cleanup():
+    unit = Path(__file__).resolve().parents[1] / 'deploy/qq-pilot-guard.service'
+    assert 'guardian.json --service-stop' in unit.read_text(encoding='utf-8')
+
+
+@pytest.mark.parametrize('fault', ['corrupt_latch', 'unwritable_latch'])
+def test_failed_fault_metadata_still_attempts_scoped_stop(setup, monkeypatch, fault):
+    instance, docker, _ = setup
+    monkeypatch.setattr(guard, 'Docker', lambda *args: docker)
+    if fault == 'corrupt_latch':
+        instance.halt_path.write_text('invalid-json', encoding='utf-8')
+    else:
+        def denied(*args): raise PermissionError('synthetic metadata error')
+        monkeypatch.setattr(guard, 'write_json', denied)
+    with pytest.raises((ValueError, PermissionError)):
+        guard.service_stop(instance.config, {'SERVICE_RESULT': 'signal'})
+    assert docker.actions == [('stop', BOT)]
