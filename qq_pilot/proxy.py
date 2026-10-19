@@ -8,6 +8,11 @@ import httpx
 class ModelError(Exception):
     pass
 
+
+class ModelUnavailable(ModelError):
+    """Transport/service failure eligible for a different text provider."""
+    pass
+
 @dataclass(frozen=True, repr=False)
 class ProxyConfig:
     protocol: str
@@ -15,21 +20,24 @@ class ProxyConfig:
     model: str
     key: str
     thinking: str | None = None
+    reasoning_effort: str | None = None
 
     def __post_init__(self):
+        if self.reasoning_effort not in (None, 'low') or (self.reasoning_effort is not None and (self.protocol != 'openai' or self.thinking is not None)):
+            raise ModelError('invalid_reasoning_config')
         if self.thinking not in (None, "disabled") or (self.thinking is not None and self.protocol != "openai"):
             raise ModelError("invalid_thinking_config")
         url=urlsplit(self.base_url)
         local=url.scheme=='http' and url.hostname in {'127.0.0.1','::1','localhost'}
         if self.protocol not in {'openai','gemini'} or (url.scheme!='https' and not local) or not url.hostname or url.username or url.password or url.query or url.fragment:
             raise ModelError('invalid_proxy_config')
-        if not re.fullmatch(r'[A-Za-z0-9._:-]{1,160}',self.model) or not self.key or len(self.key)>1000 or any(c.isspace() for c in self.key):
+        if not re.fullmatch(r'[A-Za-z0-9._:-]{1,160}',self.model) or not self.key or len(self.key)>1000 or any(not 33 <= ord(c) <= 126 for c in self.key):
             raise ModelError('invalid_proxy_config')
 
 class TextProxy:
-    def __init__(self,config,transport=None):
+    def __init__(self,config,transport=None,*,connect_timeout=10):
         self.config=config
-        self.client=httpx.AsyncClient(transport=transport,trust_env=False,follow_redirects=False,timeout=httpx.Timeout(45,connect=10),limits=httpx.Limits(max_connections=1,max_keepalive_connections=1))
+        self.client=httpx.AsyncClient(transport=transport,trust_env=False,follow_redirects=False,timeout=httpx.Timeout(45,connect=connect_timeout),limits=httpx.Limits(max_connections=1,max_keepalive_connections=1))
 
     async def close(self):
         await self.client.aclose()
@@ -47,6 +55,8 @@ class TextProxy:
             url=config.base_url.rstrip('/')+'/chat/completions'
             headers={'Authorization':'Bearer '+config.key}
             payload={'model':config.model,'messages':messages,'stream':False,'max_tokens':768}
+            if config.reasoning_effort is not None:
+                payload['reasoning_effort'] = config.reasoning_effort
             if config.thinking is not None:
                 payload['thinking']={'type':config.thinking}
         else:
@@ -56,6 +66,8 @@ class TextProxy:
             payload={'systemInstruction':{'parts':[{'text':system}]},'contents':contents,'generationConfig':{'maxOutputTokens':768,'candidateCount':1}}
         try:
             async with self.client.stream('POST',url,headers=headers,json=payload) as response:
+                if response.status_code in {401, 404, 408, 429} or 500 <= response.status_code <= 599:
+                    raise ModelUnavailable('model_request_failed')
                 response.raise_for_status()
                 raw=bytearray()
                 async for chunk in response.aiter_bytes():
@@ -78,6 +90,8 @@ class TextProxy:
                 answer=''.join(part.get('text','') for part in parts if not part.get('thought'))
             if not isinstance(answer,str) or not answer.strip() or len(answer)>900 or re.search(r'<@|@所有人|@全体成员|[\x00-\x08\x0b\x0c\x0e-\x1f]',answer):raise ModelError('invalid_answer')
             return answer.strip()
+        except (ModelUnavailable, httpx.TransportError):
+            raise ModelUnavailable('model_request_failed') from None
         except Exception:
             # Do not return URL, key, provider body, or private exception details.
             raise ModelError('model_request_failed') from None

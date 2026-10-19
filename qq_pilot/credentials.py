@@ -11,7 +11,9 @@ def read_runtime_credentials(environment):
     values = json.loads(Path(path).read_text(encoding='utf-8')) if path else {
         key: environment[key] for key in CREDENTIAL_KEYS
     }
-    if not isinstance(values, dict) or set(values) != CREDENTIAL_KEYS:
+    if not path and environment.get('COCKPIT_API_KEY') is not None:
+        values['COCKPIT_API_KEY'] = environment['COCKPIT_API_KEY']
+    if not isinstance(values, dict) or not CREDENTIAL_KEYS <= set(values) or set(values) - CREDENTIAL_KEYS - {'COCKPIT_API_KEY'}:
         raise ValueError('invalid_credentials_file')
     if any(not isinstance(value, str) or not value for value in values.values()):
         raise ValueError('invalid_credentials_file')

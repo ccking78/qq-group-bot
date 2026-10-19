@@ -62,3 +62,6 @@ python -B -m qq_pilot.runtime
 部署与停止方法见 docs/deployment-draft.md；开源项目选择见 docs/upstream-evidence.md。父目录的早期 JavaScript 原型继续保持停用。
 
 第五批增加离线配置与状态迁移：`python -B -m qq_pilot.migration export` 在私有目录生成 ECS 配置和去重状态快照，不连接网络；拒绝未完成发送和覆盖目标。服务器使用已验证镜像，不在现有网站机器上构建。步骤见 docs/deployment-draft.md。
+
+
+Cockpit 优先、DeepSeek 故障回退的配置和验收步骤见 [模型路由](docs/cockpit-routing.md)。默认未配置 cockpit 时继续沿用当前单模型；实际是否已上线以部署验收记录为准。

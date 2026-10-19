@@ -27,7 +27,7 @@ jobs:
           sudo env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin GITHUB_ACTIONS=true QQ_LAB_RUNNER="$QQ_LAB_RUNNER" RUNNER_TEMP="$RUNNER_TEMP" /usr/bin/python3 -B scripts/verify_guardian_service.py --work-directory "$RUNNER_TEMP" --execute --acknowledge-disposable-runner
       - name: Export verified runtime image
         run: |
-          docker save qq-group-bot-pilot:batch7 | gzip -1 > "$RUNNER_TEMP/qq-pilot-image.tar.gz"
+          docker save qq-group-bot-pilot:batch9 | gzip -1 > "$RUNNER_TEMP/qq-pilot-image.tar.gz"
           cd "$RUNNER_TEMP"
           sha256sum qq-pilot-image.tar.gz > qq-pilot-image.tar.gz.sha256
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

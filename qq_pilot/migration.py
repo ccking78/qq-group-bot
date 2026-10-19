@@ -46,6 +46,8 @@ def backup(source, destination):
 def export_local(settings_path):
     settings_path = Path(settings_path).resolve()
     values = load_local(settings_path)
+    if values.get('COCKPIT_API_KEY') is not None:
+        raise ValueError('cockpit_requires_ecs_private_endpoint_setup')
     settings = json.loads(settings_path.read_text(encoding='utf-8'))
     private = settings_path.parent
     destination = private / 'ecs-export'

@@ -1,0 +1,13 @@
+{
+  "protocol": "openai",
+  "base_url": "https://api.deepseek.com",
+  "model": "deepseek-flash",
+  "thinking": "disabled",
+  "cockpit": {
+    "base_url": "https://your-windows-device.your-tailnet.ts.net/v1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "low"
+  },
+  "groups": [],
+  "state_directory": "/var/lib/qq-pilot"
+}

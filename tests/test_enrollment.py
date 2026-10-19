@@ -119,7 +119,7 @@ from qq_pilot.enroll import Enrollment,wire
 from qq_pilot import runtime
 class ForbiddenModel:
     def __init__(self,*args,**kwargs):raise AssertionError('model must not be instantiated')
-runtime.TextProxy=ForbiddenModel
+runtime.build_proxy=ForbiddenModel
 async def forbidden_send(**kwargs):raise AssertionError('must not send')
 driver=prepare([])
 core=Enrollment('1900000000',Path(sys.argv[1])/'receipt.json')

@@ -6,6 +6,7 @@ from pathlib import Path
 from dotenv import dotenv_values
 from .enroll import read_credentials
 from .proxy import ProxyConfig
+from .routing import validate_routing
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -28,8 +29,13 @@ def load_local(settings_path):
         raise ValueError("state_outside_private_directory")
     key = dotenv_values(private / "proxy.env", interpolate=False).get("MODEL_API_KEY")
     ProxyConfig(settings["protocol"], settings["base_url"], settings["model"], key, thinking=settings.get("thinking"))
-    return {"QQ_APP_ID": app_id, "QQ_APP_SECRET": secret,
-            "MODEL_API_KEY": key, "QQ_SETTINGS_FILE": str(settings_path)}
+    values = {"QQ_APP_ID": app_id, "QQ_APP_SECRET": secret,
+              "MODEL_API_KEY": key, "QQ_SETTINGS_FILE": str(settings_path)}
+    if settings.get('cockpit') is not None:
+        cockpit_key = dotenv_values(private / 'cockpit.env', interpolate=False).get('COCKPIT_API_KEY')
+        validate_routing(settings, cockpit_key)
+        values['COCKPIT_API_KEY'] = cockpit_key
+    return values
 
 
 def main(argv=None):

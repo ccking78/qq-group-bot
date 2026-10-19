@@ -9,7 +9,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 ROOT=Path(__file__).resolve().parents[1]
-IMAGE='qq-group-bot-pilot:batch7'
+IMAGE='qq-group-bot-pilot:batch9'
 
 
 def main():
@@ -22,8 +22,8 @@ def main():
     def run(command,capture=False):
         return subprocess.run(command,cwd=ROOT,env=environment,check=True,text=True,capture_output=capture)
     run(['docker','build','--platform','linux/amd64','-f','deploy/Dockerfile','-t',IMAGE,'.'])
-    run(['docker','build','--platform','linux/amd64','-f','deploy/Dockerfile.test','-t','qq-pilot-checks:batch7','.'])
-    run(['docker','run','--rm','--network','none','--read-only','--tmpfs','/tmp:size=64m,mode=1777','--memory','512m','--memory-swap','512m','--pids-limit','64','--cap-drop','ALL','--security-opt','no-new-privileges:true','qq-pilot-checks:batch7'])
+    run(['docker','build','--platform','linux/amd64','-f','deploy/Dockerfile.test','-t','qq-pilot-checks:batch9','.'])
+    run(['docker','run','--rm','--network','none','--read-only','--tmpfs','/tmp:size=64m,mode=1777','--memory','512m','--memory-swap','512m','--pids-limit','64','--cap-drop','ALL','--security-opt','no-new-privileges:true','qq-pilot-checks:batch9'])
     project='qq-container-check-'+secrets.token_hex(6)
     with TemporaryDirectory(prefix=project+'-',dir=args.work_directory) as temporary:
         fixture=Path(temporary)

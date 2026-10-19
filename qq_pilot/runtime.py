@@ -8,10 +8,11 @@ from nonebot.adapters.qq import Adapter, Bot, Event
 from nonebot.log import logger
 from nonebot.rule import Rule
 from .group import GroupChat, Journal
-from .proxy import ProxyConfig, TextProxy
+from .proxy import ProxyConfig
+from .routing import build_proxy, validate_routing
 from .state import exclusive_state
 from .credentials import read_runtime_credentials
-from .operations import RuntimeStatus, latch_pause, pause_state
+from .operations import RuntimeStatus, latch_pause, pause_state, write_json
 
 
 def prepare(bots=()):
@@ -31,8 +32,9 @@ def main():
     config = json.loads(Path(os.environ['QQ_SETTINGS_FILE']).read_text(encoding='utf-8'))
     credentials = read_runtime_credentials(os.environ)
     proxy_config = ProxyConfig(config['protocol'], config['base_url'], config['model'], credentials['MODEL_API_KEY'], thinking=config.get('thinking'))
+    validate_routing(config, credentials.get('COCKPIT_API_KEY'))
     with exclusive_state(config['state_directory']):
-        run_live(config, credentials['QQ_APP_ID'], credentials['QQ_APP_SECRET'], proxy_config)
+        run_live(config, credentials['QQ_APP_ID'], credentials['QQ_APP_SECRET'], proxy_config, credentials.get('COCKPIT_API_KEY'))
 
 
 def account_config(app_id, secret):
@@ -43,7 +45,7 @@ def account_config(app_id, secret):
     return {'id': app_id, 'secret': secret, 'use_websocket': True, 'intent': intents}
 
 
-def run_live(config, app_id, secret, proxy_config):
+def run_live(config, app_id, secret, proxy_config, cockpit_key=None):
     directory = Path(config['state_directory'])
     # Check the durable latch before creating any networking driver or model client.
     if pause_state(directory):
@@ -53,10 +55,15 @@ def run_live(config, app_id, secret, proxy_config):
         latch_pause(directory, 'uncertain_send')
         raise RuntimeError('runtime_paused')
     driver = prepare([account_config(app_id, secret)])
-    proxy = TextProxy(proxy_config)
+    proxy = build_proxy(config, proxy_config, cockpit_key)
     core = GroupChat(app_id, config['groups'], journal, proxy.answer)
     recorder = RuntimeStatus(directory)
     heartbeat = None
+
+    def publish_status():
+        recorder.publish(core)
+        if hasattr(proxy, 'routing_status'):
+            write_json(directory / 'model-routing-status.json', proxy.routing_status())
 
     def activate():
         if pause_state(directory):
@@ -80,7 +87,7 @@ def run_live(config, app_id, secret, proxy_config):
             result = await core.handle(bot, event)
             if result['status'] == 'uncertain':
                 fault('uncertain_send')
-            recorder.publish(core)
+            publish_status()
         except Exception:
             fault('runtime_error')
 
@@ -90,7 +97,7 @@ def run_live(config, app_id, secret, proxy_config):
             try:
                 if pause_state(directory):
                     core.pause()
-                recorder.publish(core)
+                publish_status()
             except Exception:
                 # A failed heartbeat must never leave the chatbot accepting work.
                 core.pause()
@@ -99,7 +106,7 @@ def run_live(config, app_id, secret, proxy_config):
     @driver.on_startup
     async def startup():
         nonlocal heartbeat
-        recorder.publish(core)
+        publish_status()
         heartbeat = asyncio.create_task(publish_periodically())
 
     @driver.on_bot_disconnect
@@ -125,7 +132,7 @@ def run_live(config, app_id, secret, proxy_config):
             except asyncio.CancelledError:
                 pass
         try:
-            recorder.publish(core)
+            publish_status()
         finally:
             await proxy.close()
 

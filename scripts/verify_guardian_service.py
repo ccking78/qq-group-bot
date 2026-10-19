@@ -257,7 +257,7 @@ class Lab:
                   '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges:true', '--memory', '256m', '--memory-swap', '256m',
                   '--mount', 'type=volume,src='+VOLUME+',dst=/var/lib/qq-pilot',
                   '--mount', 'type=bind,src='+str(backup)+',dst=/backup',
-                  'qq-group-bot-pilot:batch7', 'python', '-B', '-m', 'qq_pilot.operations']
+                  'qq-group-bot-pilot:batch9', 'python', '-B', '-m', 'qq_pilot.operations']
         self.command([*common, 'backup', '--state-directory', '/var/lib/qq-pilot', '--destination', '/backup/snapshot'])
         self.command([*common, 'restore', '--source', '/backup/snapshot', '--state-directory', '/backup/restored', '--acknowledge-history-gap'])
         value = json.loads(self.command([*common, 'status', '--state-directory', '/backup/restored']).stdout)

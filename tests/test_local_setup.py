@@ -120,3 +120,19 @@ def test_invalid_key_replacement_keeps_existing_value(tmp_path,monkeypatch):
     store_proxy_secret.save_secret('synthetic_old_key')
     with pytest.raises(ValueError):store_proxy_secret.save_secret('invalid key',replace=True)
     assert dotenv_values(private/'proxy.env',interpolate=False)['MODEL_API_KEY']=='synthetic_old_key'
+
+
+def test_local_cockpit_key_loaded_only_when_explicitly_configured(local_setup):
+    private, path, settings = local_setup
+    settings.update(protocol='openai', base_url='https://api.deepseek.com', model='deepseek-flash', thinking='disabled',
+                    cockpit={'base_url': 'http://127.0.0.1:59950/v1', 'model': 'gpt-6-luna', 'reasoning_effort': 'low'})
+    path.write_text(json.dumps(settings), encoding='utf-8')
+    (private/'cockpit.env').write_text('COCKPIT_API_KEY="synthetic-cockpit-key"\n', encoding='utf-8')
+    assert load_local(path)['COCKPIT_API_KEY'] == 'synthetic-cockpit-key'
+
+
+def test_model_route_probe_default_never_reads_credentials(monkeypatch, capsys):
+    from scripts import check_model_route
+    monkeypatch.setattr(check_model_route, 'read_runtime_credentials', lambda *args: pytest.fail('must stay offline'))
+    check_model_route.main([])
+    assert '--request' in capsys.readouterr().out

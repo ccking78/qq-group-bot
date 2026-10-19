@@ -1,7 +1,7 @@
 name: qq-pilot
 services:
   qq-pilot:
-    image: qq-group-bot-pilot:batch7
+    image: qq-group-bot-pilot:batch9
     profiles: ["manual"]
     build:
       context: ..

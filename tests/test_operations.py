@@ -165,7 +165,7 @@ def test_runtime_paused_before_driver_or_proxy_is_constructed(state, monkeypatch
     directory, _ = state
     ops.latch_pause(directory, 'uncertain_send')
     monkeypatch.setattr(runtime, 'prepare', lambda *args: pytest.fail('must not create driver'))
-    monkeypatch.setattr(runtime, 'TextProxy', lambda *args: pytest.fail('must not create client'))
+    monkeypatch.setattr(runtime, 'build_proxy', lambda *args: pytest.fail('must not create client'))
     with pytest.raises(RuntimeError, match='runtime_paused'):
         runtime.run_live({'state_directory': str(directory)}, 'synthetic-app', 'synthetic-secret', None)
 
@@ -204,7 +204,7 @@ def test_runtime_reconnect_reactivates_but_uncertain_send_remains_paused(tmp_pat
         async def answer(self, text, history): return 'synthetic answer'
         async def close(self): pass
     monkeypatch.setattr(runtime, 'prepare', lambda *args: Driver())
-    monkeypatch.setattr(runtime, 'TextProxy', Proxy)
+    monkeypatch.setattr(runtime, 'build_proxy', lambda *args: Proxy(None))
     monkeypatch.setattr(runtime.nonebot, 'on_message', lambda **kwargs: Matcher())
     monkeypatch.setattr(runtime.nonebot, 'run', lambda: None)
     runtime.run_live({'state_directory': str(tmp_path), 'groups': ['allowed-group']},

@@ -269,7 +269,7 @@ def test_real_framework_dispatch_uses_runtime_matcher(tmp_path, monkeypatch):
             return '合成框架回答'
         async def close(self): pass
 
-    monkeypatch.setattr(runtime, 'TextProxy', FakeProxy)
+    monkeypatch.setattr(runtime, 'build_proxy', lambda *args: FakeProxy(None))
     monkeypatch.setattr(nonebot, 'run', lambda: None)
     runtime.run_live({'groups':['allowed-group'], 'state_directory':str(tmp_path)},
                      'test-app', 'synthetic-secret', None)
