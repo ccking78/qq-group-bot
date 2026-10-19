@@ -65,3 +65,5 @@ python -B -m qq_pilot.runtime
 
 
 Cockpit 优先、DeepSeek 故障回退的配置和验收步骤见 [模型路由](docs/cockpit-routing.md)。默认未配置 cockpit 时继续沿用当前单模型；实际是否已上线以部署验收记录为准。
+
+第九批已完成云端主模型、真实私网入口故障回退及恢复后三段群内验收；当前资源和已验证边界见 [第九批部署验收](docs/cockpit-deployment-2026-10-19.md)。
