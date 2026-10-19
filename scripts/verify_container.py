@@ -19,6 +19,8 @@ def main():
     args.work_directory.mkdir(parents=True,exist_ok=True)
     environment={key:value for key,value in os.environ.items() if not key.startswith('QQ_') and key!='MODEL_API_KEY'}
     environment['QQ_ENABLE_LIVE']='0'
+    environment['QQ_COCKPIT_HOST']='synthetic.tailnet.ts.net'
+    environment['QQ_COCKPIT_TAILSCALE_IPV4']='100.64.0.1'
     def run(command,capture=False):
         return subprocess.run(command,cwd=ROOT,env=environment,check=True,text=True,capture_output=capture)
     run(['docker','build','--platform','linux/amd64','-f','deploy/Dockerfile','-t',IMAGE,'.'])
@@ -40,6 +42,10 @@ def main():
         compose=['docker','compose','--project-name',project,'--env-file',str(empty),'-f',str(config),'--profile','manual']
         try:
             run(compose+['config','--quiet'])
+            cockpit_compose=compose+['-f',str(ROOT/'deploy/compose.cockpit.yaml')]
+            run(cockpit_compose+['config','--quiet'])
+            resolve="import socket; assert socket.gethostbyname('synthetic.tailnet.ts.net')=='100.64.0.1'; print('Private hostname mapping verified with networking disabled.')"
+            run(cockpit_compose+['run','--rm','--no-deps','--pull','never','-T','--entrypoint','python','qq-pilot','-B','-c',resolve])
             expected_runtime = hashlib.sha256((ROOT/'qq_pilot/runtime.py').read_bytes()).hexdigest()
             code_identity = "import hashlib; from pathlib import Path; assert hashlib.sha256(Path('/app/qq_pilot/runtime.py').read_bytes()).hexdigest() == " + repr(expected_runtime) + "; print('Exported runtime matches production source; lab fixture excluded.')"
             run(compose+['run','--rm','--no-deps','--pull','never','-T','--entrypoint','python','qq-pilot','-B','-c',code_identity])

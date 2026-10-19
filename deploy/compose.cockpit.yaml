@@ -1,0 +1,5 @@
+# Optional overlay. The values are device routing metadata, never credentials.
+services:
+  qq-pilot:
+    extra_hosts:
+      - "${QQ_COCKPIT_HOST:?Set the Windows Serve hostname}:${QQ_COCKPIT_TAILSCALE_IPV4:?Set the Windows Tailscale IPv4 address}"

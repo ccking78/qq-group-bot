@@ -28,7 +28,7 @@
 
 ECS 不能使用 Windows 的 localhost。两端加入同一 Tailscale 私网；Windows 用 Serve 的私网 HTTPS 代理到 `http://127.0.0.1:59950`，Cockpit 本身仍仅本机监听。保持 Funnel 关闭，以 HTTPS 设备域名 `/v1` 作为 ECS 主模型地址，TLS 验证必须开启。
 
-Windows 客户端不接管 DNS、不接收子网路由。ECS 客户端不启用 Tailscale SSH、出口或子网路由，accept-dns=false、accept-routes=false、shields-up，netfilter-mode=off 保留既有防火墙规则。只能以实际容器出站请求验证是否连通，不能只看设备在线。默认 tailnet 可能允许所有自有设备互通；限制到 ECS -> Windows TCP443 的访问策略需另行确认及验收，不宣称已配置设备级最小权限。
+Windows 客户端不接管 DNS、不接收子网路由。ECS 客户端不启用 Tailscale SSH、出口或子网路由，accept-dns=false、accept-routes=false、shields-up，netfilter-mode=off 保留既有防火墙规则。系统 DNS 不接管时，配合 `deploy/compose.cockpit.yaml`，通过私有部署环境文件提供 QQ_COCKPIT_HOST（不含协议及路径）和 QQ_COCKPIT_TAILSCALE_IPV4（Windows 私网 IPv4），仅为机器人容器增加域名映射，保留 HTTPS 主机名和证书验证。设备私网地址变化时同步更新映射；旧地址失联时回退备用。只能以实际容器出站请求验证是否连通，不能只看设备在线。默认 tailnet 可能允许所有自有设备互通；限制到 ECS -> Windows TCP443 的访问策略需另行确认及验收，不宣称已配置设备级最小权限。
 
 HTTPS 注册需要用户本人批准。未来新增 tailnet 成员也应重新核对访问策略。关闭本机/休眠/断网会使主模型失联，届时回退 DeepSeek；本批模拟故障测试与实际关机测试须分别记录。
 
