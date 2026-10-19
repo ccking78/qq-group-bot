@@ -1,0 +1,8 @@
+{
+  "protocol": "openai",
+  "base_url": "https://api.deepseek.com",
+  "model": "deepseek-flash",
+  "thinking": "disabled",
+  "groups": [],
+  "state_directory": "/var/lib/qq-pilot"
+}

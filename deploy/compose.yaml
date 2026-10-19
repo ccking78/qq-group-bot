@@ -1,0 +1,34 @@
+name: qq-pilot
+services:
+  qq-pilot:
+    image: qq-group-bot-pilot:batch2
+    profiles: ["manual"]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    environment:
+      QQ_ENABLE_LIVE: "${QQ_ENABLE_LIVE:-0}"
+      QQ_SETTINGS_FILE: /run/qq-settings.json
+      QQ_APP_ID: "${QQ_APP_ID:?Configure locally after QQ application approval}"
+      QQ_APP_SECRET: "${QQ_APP_SECRET:?Configure locally; never commit}"
+      MODEL_API_KEY: "${MODEL_API_KEY:?Configure locally; never commit}"
+    volumes:
+      - type: bind
+        source: ./private/settings.json
+        target: /run/qq-settings.json
+        read_only: true
+      - qq-state:/var/lib/qq-pilot
+    read_only: true
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 0.50
+    mem_limit: 256m
+    memswap_limit: 256m
+    pids_limit: 64
+    restart: "no"
+    logging:
+      driver: json-file
+      options: {max-size: "2m", max-file: "2"}
+volumes:
+  qq-state:
