@@ -9,6 +9,7 @@ from nonebot.rule import Rule
 from .group import GroupChat, Journal
 from .proxy import ProxyConfig, TextProxy
 from .state import exclusive_state
+from .credentials import read_runtime_credentials
 
 def prepare(bots=()):
     # No auto discovery; only our matcher is registered. Prevent raw event logs.
@@ -24,8 +25,9 @@ def main():
         return
     settings_path=Path(os.environ['QQ_SETTINGS_FILE'])
     config=json.loads(settings_path.read_text(encoding='utf-8'))
-    app_id=os.environ['QQ_APP_ID'];secret=os.environ['QQ_APP_SECRET']
-    proxy_config=ProxyConfig(config['protocol'],config['base_url'],config['model'],os.environ['MODEL_API_KEY'],thinking=config.get('thinking'))
+    credentials=read_runtime_credentials(os.environ)
+    app_id=credentials['QQ_APP_ID'];secret=credentials['QQ_APP_SECRET']
+    proxy_config=ProxyConfig(config['protocol'],config['base_url'],config['model'],credentials['MODEL_API_KEY'],thinking=config.get('thinking'))
     with exclusive_state(config['state_directory']):
         run_live(config, app_id, secret, proxy_config)
 

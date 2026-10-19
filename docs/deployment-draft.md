@@ -1,33 +1,48 @@
-# ECS 部署草案：尚未启动
+# ECS 部署与迁移
 
-适用目标：现有 Ubuntu 22.04 + Docker Compose + Nginx + Node.js + SQLite；用户估计余量 500～800 MiB。此次未修改 ECS、网站或 Nginx。SSH 严格主机身份检查未通过，不能据此认定服务器离线或资源不足；需要从可信阿里云控制台核对 SSH 指纹与登录方式，不能关闭检查。
+2026-10-19。目标仍为 Ubuntu 22.04 + Docker Compose + Nginx + Node.js + SQLite。用户通过可信 Workbench 回传单次快照：总内存 1736 MiB、MemAvailable 1079 MiB、无 swap；根盘剩余约 34 GiB；Docker 29.9.0、Compose v5.6.0；原有容器约 44 MiB。该快照不代表业务高峰容量或长期共存验收。
 
-## 先取得真实资源基线
+官方主机指纹已经从 Workbench 核对，单独保存本机；不关闭 StrictHostKeyChecking。临时部署凭据及实际地址只在本机私有任务目录保存，不写入仓库。服务器使用 OpenSSH 8.9；该版本的 expiry-time 使用服务器本地时间的数字格式，不接受 Z 后缀。应从同一 UTC 到期时刻转换，不能延长原授权。[OpenSSH 8.9 解析实现](https://github.com/openssh/openssh-portable/blob/V_8_9_P1/misc.c#L2271)
 
-scripts/ecs-readonly-probe.sh 只读取系统内存、磁盘、短时 vmstat 和容器资源，不读密钥或配置。可以在可信控制台执行并将结果保存在本机；容器名等内部标识不必公开。应同时记录网站原有健康检查与正常请求延时，至少覆盖业务高峰；没有这些数据不能判定“安全共存”。
+## 在 ECS 外构建
 
-## 隔离与容量
+GitHub 的 Container checks 工作流在 Linux runner 上构建运行镜像和测试镜像，执行离线测试，并检查 Compose 的非 root、只读根目录、状态卷、256 MiB 内存上限、0.5 CPU、64 PID、无公开端口及 restart=no。测试容器断网，仅使用虚构凭据，不接入 QQ 或模型。测试镜像为多进程框架测试预留 512 MiB，此值不用于运行容器。
 
-Compose 使用独立 qq-pilot 项目和独立 qq-state 卷，无宿主机端口，不挂载网站目录、不操作网站数据库，不需要改 Nginx。当前应用已通过本机官方 WebSocket 接收和单个自有测试群回复验证；ECS 的实际网络及资源条件仍未验证。
+基础镜像固定为官方 python:3.12-slim 的清单 digest；依赖通过版本和哈希锁定。官方 Actions 同样固定提交。工作流成功后导出运行镜像及 SHA256 文件，仅在私有仓库保留一天，便于传输到服务器，不在 ECS 上执行镜像构建。
 
-草案给机器人容器设置 256 MiB 内存上限、同值 memswap_limit（即不额外使用 swap）、0.5 CPU、64 个 PID，根文件系统只读、非 root、移除额外能力；日志轮转 2 MiB × 2。256 MiB 是试运行上限，尚未得到 Linux 压测证明。内存上限只约束机器人容器，不能保证宿主机或网站无影响。
+本机有 Docker 时也可执行：
 
-Windows 三轮合成负载的进程树峰值约 69 MiB；不包含真实网关/TLS或长期负载，不能用 500～800 减去 69 来估算服务器余量。镜像构建本身也会消耗资源，应在其他有余量的机器构建并转移镜像，再在 ECS 用 --no-build 启动。未在本机验证 Docker 构建或 Compose 语义，基础镜像标签也尚未固定到 digest。
-
-## 配置和验证顺序
-
-1. 本机已完成官方 QQ 应用创建、WebSocket 接收、单群 group_openid 绑定及 DeepSeek 实际回复。服务器迁移仍须单独配置凭据并保持群范围；不要把凭据放进聊天或仓库。
-2. 本地复制 config.example.json 为 deploy/private/settings.json，填 protocol、base_url、模型别名和非空群名单，容器状态路径保持 /var/lib/qq-pilot。文件只供运行用户读取。另在本地环境配置 QQ_APP_ID、QQ_APP_SECRET、MODEL_API_KEY；QQ_ENABLE_LIVE 默认仍为 0。
-3. 在有 Docker 的构建机器生成 qq-group-bot-pilot:batch2 镜像；本目录 requirements.lock 含版本和哈希。先进行无真实凭据的离线测试，再检查镜像与配置。不要把凭据加入 Docker 构建参数或镜像层。
-4. 对照真实资源基线确认余量后，先在独立环境验证镜像、卷权限和资源限制。docker compose -f deploy/compose.yaml --profile manual config --quiet 仅校验配置，不渲染密钥；本批尚未运行该命令。
-5. 后续明确开始联调时，设 QQ_ENABLE_LIVE=1，以 docker compose -f deploy/compose.yaml --profile manual up -d --no-build qq-pilot 启动。当前批次没有执行此步骤。先只允许一个测试群并持续观察网站与容器，再决定是否增加群。
-
-试运行需记录真实模型成功、失败和额度情况，QQ 接收/发送与重连，docker stats、容器 OOM/退出状态、宿主机 MemAvailable、网站健康与延时。网站出现新的错误/明显延时、机器人 OOM，或宿主机余量持续恶化时先停止试验；不自动扩容或修改现有网站。完成至少一次覆盖实际业务高峰的观察后再评估常驻配置。
-
-## 停止与回退
-
-```sh
-docker compose -f deploy/compose.yaml --profile manual stop qq-pilot
+```powershell
+python -B scripts/verify_container.py --work-directory 'F:\ChatGPT\work\qq-container-check'
 ```
 
-停止只针对新服务。需要移除容器时可 down，但不要使用 -v，保留事件去重和不确定发送状态；不要停止或重建网站的 Compose 项目。restart: no 表示本草案没有开机自动恢复。出现 uncertain 时保持停止并先核查平台，不重放旧事件。
+## 停止本机并导出配置
+
+确认本机聊天进程已停止后，在项目目录执行：
+
+```powershell
+python -B -m qq_pilot.migration export
+```
+
+结果只写入 deploy/private/ecs-export/：credentials.json、settings.json、events.sqlite3 和格式回执。QQ 与模型凭据保存在 JSON 中，不经 shell 插值；group_openid 沿用已验证的单群绑定，状态路径改为 /var/lib/qq-pilot。私有字段不额外导出。导出过程持有单实例锁，以 SQLite backup 保存一致快照；有 generating、dispatching 或 uncertain 状态时拒绝导出，不替用户改状态。目标已存在时不覆盖。目录包含真实凭据，不能提交、加入镜像或公开分享。
+
+## 服务器落地顺序
+
+1. 核对现有网站健康、容器状态、内存与磁盘。为机器人使用新的独立目录；确认没有覆盖已有服务的目录、容器或卷。
+2. 传输通过 CI 的镜像归档、校验文件和公开部署文件；核验 SHA256 后 docker load。部署时只用 --no-build 和 --pull never，不在服务器编译依赖或更新原有镜像。
+3. 通过已核验的 SSH 加密连接单独传输私有导出文件。将 credentials.json、settings.json 放到部署文件旁的 private/；目录仅 root 可遍历，两个绑定文件 chmod 600 并归 UID/GID 10001。Docker 仅挂载这两个文件；凭据不会出现在 Compose 环境变量列表里。
+4. 使用独立 qq-pilot Compose 项目、qq-state 卷。先执行 config --quiet，再 create --no-build --pull never；不启动网络聊天。
+5. 使用 compose.offline.yaml 的 network_mode=none 覆盖文件，挂入私有 events.sqlite3，再运行 qq_pilot.migration import。目标 /var/lib/qq-pilot 中已有 events.sqlite3 时拒绝覆盖。导入持有同一单实例锁，保留原事件哈希与状态，不重放旧消息。
+6. 校验容器 UID 10001、只读配置、状态目录可写及导入状态，再显式设置 QQ_ENABLE_LIVE=1 开始有时限的单群试运行。默认 QQ_ENABLE_LIVE=0，普通启动只提示未连接并退出。试运行结束后先停止，保留数据库。
+
+Compose 不发布任何宿主机端口，不挂载网站目录或数据库，不需要改 Nginx。根文件系统只读、去除额外能力、禁止提权，日志轮转 2 MiB × 2；restart=no。256 MiB 是试运行边界，必须由真实 Linux 运行观测验证，不能由 Windows 约 69 MiB 的合成负载结果推导。
+
+## 停止与状态保留
+
+```sh
+docker compose --project-name qq-pilot -f deploy/compose.yaml --profile manual stop qq-pilot
+```
+
+停止只针对新机器人。不要对生产 qq-pilot 项目使用 down -v，不清理状态后重试旧消息。验证脚本中的随机 qq-container-check-* 是只含虚构数据的独立 CI 项目，其清理不适用于服务器。
+
+试运行需记录机器人内存与 CPU、OOM/退出状态、宿主机 MemAvailable、原有网站状态与延时、模型和 QQ 提交结果。出现新的站点异常、机器人 OOM 或资源持续恶化时先停止机器人，不自动扩容或修改现有网站。一次问答成功与长期业务高峰共存分别验收。

@@ -4,7 +4,7 @@
 
 ## 最新验证结果
 
-- 111 项离线测试通过，覆盖真实框架事件分发、接收过滤、群绑定、上下文隔离、重复消息、发送不确定状态、双接口及 DeepSeek 请求格式。
+- 128 项离线测试通过，覆盖真实框架事件分发、接收过滤、群绑定、上下文隔离、重复消息、发送不确定状态、双接口及 DeepSeek 请求格式。
 - QQ 官方 WebSocket 已真实连接；通过一次性口令收到测试群 @ 事件，已绑定一个测试群的官方 group_openid。
 - 更新本机模型密钥后，DeepSeek 独立小请求返回 200；随后群内提问同样返回 200，QQ 发送状态为 submitted，用户确认收到回复。
 - 本轮验证处理一条有效问题后已自动停止，单实例锁已释放，无 uncertain 状态。尚未部署到 ECS；本机验证不能证明长期稳定性或 Linux 容器内存需求。
@@ -33,7 +33,7 @@ DeepSeek 当前实际验证配置见 config.deepseek.example.json：model 为 de
 
 Gemini 模型 ID 使用反代实际提供的别名，尚未进行真实 Gemini 请求。base_url 包含 API 前缀，不包含完整方法路径；除字面本机地址外须 HTTPS。同一次请求只使用选定协议，不自动尝试另一种。只发送文本，关闭工具、流式输出和自动重定向；拒绝空、截断、超大响应及群 @ 标签。最大输出 token 参数为 768。
 
-实际配置和密钥仅在 deploy/private/ 保存，并被 Git 和 Docker 构建上下文忽略。环境变量为 QQ_APP_ID、QQ_APP_SECRET、MODEL_API_KEY，QQ_SETTINGS_FILE 指向配置。groups 填官方 group_openid，容器状态目录使用 /var/lib/qq-pilot。
+实际配置和密钥仅在 deploy/private/ 保存，并被 Git 和 Docker 构建上下文忽略。本机可通过 QQ_APP_ID、QQ_APP_SECRET、MODEL_API_KEY 注入凭据；容器使用 QQ_CREDENTIALS_FILE 指定的只读 JSON 文件。QQ_SETTINGS_FILE 指向配置。groups 填官方 group_openid，容器状态目录使用 /var/lib/qq-pilot。
 
 ## 离线复现
 
@@ -51,6 +51,8 @@ python -B -m qq_pilot.runtime
 
 第二批 Windows Python 3.12 合成负载：三轮各 300 条虚构群 @ 消息，整棵进程树峰值 69.05 / 68.98 / 69.11 MiB；实际载荷 Python 进程历史峰值 62.73 / 62.64 / 62.79 MiB。早期仅测启动器的数值已标记无效。
 
-这些短时测量未包含真实网关、网络 TLS、模型等待和长期负载，不能当作 Linux 容器内存承诺。本机没有 Docker，镜像和 Compose 草案尚未验证。ECS 严格 SSH 主机身份检查未通过，尚未读取服务器资源或修改 ECS、Nginx、网站。
+这些短时测量未包含真实网关、网络 TLS、模型等待和长期负载，不能当作 Linux 容器内存承诺。本机没有 Docker，正在通过独立 Linux CI 构建和验证镜像。用户从可信 Workbench 回传的 ECS 单次快照显示可用内存约 1079 MiB、根盘剩余 34 GiB；SSH 主机指纹已核验，本机登录认证仍在核对。尚未启动 ECS 机器人。
 
 部署与停止方法见 docs/deployment-draft.md；开源项目选择见 docs/upstream-evidence.md。父目录的早期 JavaScript 原型继续保持停用。
+
+第五批增加离线配置与状态迁移：`python -B -m qq_pilot.migration export` 在私有目录生成 ECS 配置和去重状态快照，不连接网络；拒绝未完成发送和覆盖目标。服务器使用已验证镜像，不在现有网站机器上构建。步骤见 docs/deployment-draft.md。

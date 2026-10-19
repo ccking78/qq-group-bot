@@ -1,7 +1,7 @@
 name: qq-pilot
 services:
   qq-pilot:
-    image: qq-group-bot-pilot:batch2
+    image: qq-group-bot-pilot:batch5
     profiles: ["manual"]
     build:
       context: ..
@@ -9,13 +9,15 @@ services:
     environment:
       QQ_ENABLE_LIVE: "${QQ_ENABLE_LIVE:-0}"
       QQ_SETTINGS_FILE: /run/qq-settings.json
-      QQ_APP_ID: "${QQ_APP_ID:?Configure locally after QQ application approval}"
-      QQ_APP_SECRET: "${QQ_APP_SECRET:?Configure locally; never commit}"
-      MODEL_API_KEY: "${MODEL_API_KEY:?Configure locally; never commit}"
+      QQ_CREDENTIALS_FILE: /run/qq-credentials.json
     volumes:
       - type: bind
         source: ./private/settings.json
         target: /run/qq-settings.json
+        read_only: true
+      - type: bind
+        source: ./private/credentials.json
+        target: /run/qq-credentials.json
         read_only: true
       - qq-state:/var/lib/qq-pilot
     read_only: true
