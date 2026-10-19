@@ -6,6 +6,8 @@
 
 官方主机指纹已经从 Workbench 核对，单独保存本机；不关闭 StrictHostKeyChecking。临时部署凭据及实际地址只在本机私有任务目录保存，不写入仓库。服务器使用 OpenSSH 8.9；该版本的 expiry-time 使用服务器本地时间的数字格式，不接受 Z 后缀。应从同一 UTC 到期时刻转换，不能延长原授权。[OpenSSH 8.9 解析实现](https://github.com/openssh/openssh-portable/blob/V_8_9_P1/misc.c#L2271)
 
+第六批已准备常驻守护与离线运维工具，但本机开发完成不等于已在服务器启用。后续安装、保护阈值、状态和备份边界见 [常驻运行手册](continuous-operation.md)。
+
 ## 在 ECS 外构建
 
 GitHub 的 Container checks 工作流在 Linux runner 上构建运行镜像和测试镜像，执行离线测试，并检查 Compose 的非 root、只读根目录、状态卷、256 MiB 内存上限、0.5 CPU、64 PID、无公开端口及 restart=no。测试容器断网，仅使用虚构凭据，不接入 QQ 或模型。测试镜像为多进程框架测试预留 512 MiB，此值不用于运行容器。

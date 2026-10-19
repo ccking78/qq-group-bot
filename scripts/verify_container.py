@@ -8,7 +8,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 ROOT=Path(__file__).resolve().parents[1]
-IMAGE='qq-group-bot-pilot:batch5'
+IMAGE='qq-group-bot-pilot:batch6'
 
 
 def main():
@@ -21,8 +21,8 @@ def main():
     def run(command,capture=False):
         return subprocess.run(command,cwd=ROOT,env=environment,check=True,text=True,capture_output=capture)
     run(['docker','build','--platform','linux/amd64','-f','deploy/Dockerfile','-t',IMAGE,'.'])
-    run(['docker','build','--platform','linux/amd64','-f','deploy/Dockerfile.test','-t','qq-pilot-checks:batch5','.'])
-    run(['docker','run','--rm','--network','none','--read-only','--tmpfs','/tmp:size=64m,mode=1777','--memory','512m','--memory-swap','512m','--pids-limit','64','--cap-drop','ALL','--security-opt','no-new-privileges:true','qq-pilot-checks:batch5'])
+    run(['docker','build','--platform','linux/amd64','-f','deploy/Dockerfile.test','-t','qq-pilot-checks:batch6','.'])
+    run(['docker','run','--rm','--network','none','--read-only','--tmpfs','/tmp:size=64m,mode=1777','--memory','512m','--memory-swap','512m','--pids-limit','64','--cap-drop','ALL','--security-opt','no-new-privileges:true','qq-pilot-checks:batch6'])
     project='qq-container-check-'+secrets.token_hex(6)
     with TemporaryDirectory(prefix=project+'-',dir=args.work_directory) as temporary:
         fixture=Path(temporary)
@@ -41,6 +41,10 @@ def main():
             run(compose+['config','--quiet'])
             smoke="import json,os; from qq_pilot.credentials import read_runtime_credentials; from qq_pilot.group import Journal; assert os.getuid()==10001; c=read_runtime_credentials(os.environ); assert c['MODEL_API_KEY']=='synthetic_not_live'; assert json.load(open(os.environ['QQ_SETTINGS_FILE']))['groups']==['synthetic-group']; assert not os.access('/app',os.W_OK); j=Journal('/var/lib/qq-pilot/events.sqlite3'); assert not j.uncertain(); print('Non-root mounted-file credentials and writable state volume verified.')"
             run(compose+['run','--rm','--no-deps','--pull','never','-T','--entrypoint','python','qq-pilot','-B','-c',smoke])
+            # Operational commands must work from the actual non-root, read-only image.
+            run(compose+['run','--rm','--no-deps','--pull','never','-T','--entrypoint','python','qq-pilot','-B','-m','qq_pilot.operations','status','--state-directory','/var/lib/qq-pilot'])
+            backup_check = "from pathlib import Path; from qq_pilot.operations import backup_state,restore_state,status; p=Path('/tmp/ops-check'); p.mkdir(mode=0o700); backup_state('/var/lib/qq-pilot',p/'snapshot'); restore_state(p/'snapshot',p/'restored',True); assert status(p/'restored')['pause_reason']=='restored_snapshot'; print('Offline backup/restore and forced review verified in runtime container.')"
+            run(compose+['run','--rm','--no-deps','--pull','never','-T','--entrypoint','python','qq-pilot','-B','-c',backup_check])
             run(compose+['create','--no-build','--pull','never','qq-pilot'])
             container=run(compose+['ps','--all','--quiet','qq-pilot'],capture=True).stdout.strip()
             detail=json.loads(run(['docker','inspect',container],capture=True).stdout)[0]

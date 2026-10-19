@@ -16,11 +16,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Validate guarded service unit without installing or starting it
+        run: systemd-analyze verify deploy/qq-pilot-guard.service
       - name: Build and validate offline containers
         run: python3 -B scripts/verify_container.py --work-directory "$RUNNER_TEMP"
       - name: Export verified runtime image
         run: |
-          docker save qq-group-bot-pilot:batch5 | gzip -1 > "$RUNNER_TEMP/qq-pilot-image.tar.gz"
+          docker save qq-group-bot-pilot:batch6 | gzip -1 > "$RUNNER_TEMP/qq-pilot-image.tar.gz"
           cd "$RUNNER_TEMP"
           sha256sum qq-pilot-image.tar.gz > qq-pilot-image.tar.gz.sha256
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
