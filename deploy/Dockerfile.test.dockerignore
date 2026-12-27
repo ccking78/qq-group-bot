@@ -1,0 +1,12 @@
+.env
+.env.*
+**/.env
+**/.env.*
+deploy/private
+**/__pycache__
+*.sqlite3*
+**/*.sqlite3*
+.git
+config.json
+data
+.venv

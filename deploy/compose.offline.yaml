@@ -1,0 +1,3 @@
+services:
+  qq-pilot:
+    network_mode: none

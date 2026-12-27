@@ -1,0 +1,7 @@
+{
+  "protocol": "openai",
+  "base_url": "https://your-proxy.example/v1",
+  "model": "replace-with-your-proxy-model-id",
+  "groups": [],
+  "state_directory": "/var/lib/qq-pilot"
+}

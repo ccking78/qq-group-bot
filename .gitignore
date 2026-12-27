@@ -1,0 +1,10 @@
+.env
+.env.*
+config.json
+__pycache__/
+.pytest_cache/
+data/
+*.sqlite3*
+deploy/private/
+.venv/
+venv/

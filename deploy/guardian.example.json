@@ -1,0 +1,6 @@
+{
+  "format": 1,
+  "bot_id": "REPLACE_WITH_THE_FULL_64_CHARACTER_BOT_CONTAINER_ID",
+  "website_id": "REPLACE_WITH_THE_FULL_64_CHARACTER_EXISTING_WEBSITE_CONTAINER_ID",
+  "control_directory": "/opt/qq-group-bot-pilot/guardian"
+}
