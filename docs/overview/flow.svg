@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1250" height="360" viewBox="0 0 1250 360" role="img" aria-labelledby="qqgf-title qqgf-desc">
+<title id="qqgf-title">官方 QQ 群聊问答机器人容灾路由与保护流程</title>
+<desc id="qqgf-desc">展示官方群 @ 事件经过白名单限频守门、Cockpit 优先路由与 DeepSeek 冷却回退、原群提交以及未知状态持久暂停的完整状态流。</desc>
+<defs>
+  <linearGradient id="qqgf-bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#0d1124"/>
+    <stop offset="100%" stop-color="#151832"/>
+  </linearGradient>
+  <clipPath id="qqgf-clip"><rect width="1250" height="360" rx="20"/></clipPath>
+</defs>
+
+<g clip-path="url(#qqgf-clip)" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif">
+  <rect width="1250" height="360" fill="url(#qqgf-bg)"/>
+  <text x="48" y="46" font-size="19" font-weight="700" fill="#f1f5f9">请求生命周期：严格守门 → 主备容灾路由 → 幂等提交与暂停熔断</text>
+  <text x="48" y="69" font-size="13" fill="#94a3b8">所有规则都在代码与离线测试中固化，单条请求总生成上限 70 秒，发送不确定宁停勿重</text>
+
+  <!-- Step 1 -->
+  <g transform="translate(48, 98)">
+    <rect width="248" height="170" rx="15" fill="#151b38" stroke="#3c4685" stroke-width="1.2"/>
+    <text x="18" y="30" font-size="12" font-weight="700" fill="#a5b4fc">01 · 官方事件入口</text>
+    <text x="18" y="56" font-size="16" font-weight="700" fill="#f8fafc">群内 @ 纯文本</text>
+    <text x="18" y="84" font-size="13" fill="#cbd5e1">· 只收白名单群 @ 事件</text>
+    <text x="18" y="108" font-size="13" fill="#cbd5e1">· 拒绝私聊/附件/引用</text>
+    <text x="18" y="132" font-size="13" fill="#cbd5e1">· 单并发 + 10s/人限频</text>
+    <text x="18" y="154" font-size="12" fill="#818cf8">SQLite 仅存哈希防重</text>
+  </g>
+  <path d="M302 183 L334 183" stroke="#64748b" stroke-width="2.2" fill="none"/>
+  <polygon points="334,178 344,183 334,188" fill="#818cf8"/>
+
+  <!-- Step 2: Primary + Fallback box -->
+  <g transform="translate(348, 98)">
+    <rect width="318" height="170" rx="15" fill="#14223a" stroke="#2f5d85" stroke-width="1.2"/>
+    <text x="18" y="30" font-size="12" font-weight="700" fill="#7dd3fc">02 · 主备容灾模型路由</text>
+    <rect x="18" y="44" width="282" height="50" rx="10" fill="#1a3152" stroke="#38bdf8" stroke-width="1"/>
+    <text x="30" y="65" font-size="13.5" font-weight="700" fill="#f0f9ff">主路：本机 Cockpit（Tailscale 私网）</text>
+    <text x="30" y="84" font-size="12" fill="#7dd3fc">gpt-6-luna · 总等待上限 20s</text>
+    <rect x="18" y="106" width="282" height="50" rx="10" fill="#1e1c3f" stroke="#a78bfa" stroke-width="1"/>
+    <text x="30" y="127" font-size="13.5" font-weight="700" fill="#f5f3ff">备路：DeepSeek 官方 API（单次兜底）</text>
+    <text x="30" y="146" font-size="12" fill="#c4b5fd">主路失败自动切换并冷却 60s 后恢复优先</text>
+  </g>
+  <path d="M672 183 L704 183" stroke="#64748b" stroke-width="2.2" fill="none"/>
+  <polygon points="704,178 714,183 704,188" fill="#38bdf8"/>
+
+  <!-- Step 3 -->
+  <g transform="translate(718, 98)">
+    <rect width="224" height="170" rx="15" fill="#142733" stroke="#276c75" stroke-width="1.2"/>
+    <text x="18" y="30" font-size="12" font-weight="700" fill="#67e8f9">03 · 官方原群回复</text>
+    <text x="18" y="56" font-size="16" font-weight="700" fill="#f8fafc">单次提交 + 隔离记忆</text>
+    <text x="18" y="84" font-size="13" fill="#cbd5e1">· 携带原消息 ID 回复</text>
+    <text x="18" y="108" font-size="13" fill="#cbd5e1">· 内存保留 3 轮 / 15m</text>
+    <text x="18" y="132" font-size="13" fill="#cbd5e1">· 暂停或断连自动清空</text>
+    <text x="18" y="154" font-size="12" fill="#67e8f9">状态记录保留 30 天</text>
+  </g>
+  <path d="M948 183 L980 183" stroke="#64748b" stroke-width="2.2" fill="none"/>
+  <polygon points="980,178 990,183 980,188" fill="#fb7185"/>
+
+  <!-- Step 4 -->
+  <g transform="translate(994, 98)">
+    <rect width="208" height="170" rx="15" fill="#261829" stroke="#7d3955" stroke-width="1.2"/>
+    <text x="18" y="30" font-size="12" font-weight="700" fill="#fda4af">04 · 异常熔断守护</text>
+    <text x="18" y="56" font-size="16" font-weight="700" fill="#f8fafc">宁停勿重发</text>
+    <text x="18" y="84" font-size="13" fill="#cbd5e1">· 结果未知写 uncertain</text>
+    <text x="18" y="108" font-size="13" fill="#cbd5e1">· 持久暂停防重启重放</text>
+    <text x="18" y="132" font-size="13" fill="#cbd5e1">· Guardian 保护同机网站</text>
+    <text x="18" y="154" font-size="12" fill="#fda4af">待人工核查后恢复</text>
+  </g>
+
+  <rect x="48" y="292" width="1154" height="42" rx="10" fill="#10152b" stroke="#252e59" stroke-width="1"/>
+  <text x="68" y="318" font-size="13" fill="#94a3b8">实测运维采样（2核2G ECS）：机器人容器约 <tspan fill="#c7d2fe" font-weight="600">50–55 MiB</tspan>（上限 256 MiB），guardian 约 <tspan fill="#7dd3fc" font-weight="600">19 MiB</tspan>，原业务网站全程零重启。</text>
+</g>
+</svg>

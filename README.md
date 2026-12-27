@@ -1,69 +1,91 @@
-# QQ 群聊机器人：官方接入验证包
+<p align="center">
+  <img src="docs/overview/cover.svg" width="100%" alt="QQ Group Bot：基于 NoneBot2 与 QQ 官方 API 的受控纯文本 @ 问答机器人">
+</p>
 
-2026-10-19。复用 NoneBot2 2.5.0 和 QQ 官方 API 适配器 1.7.3，补充指定群的纯文本问答策略。当前使用 DeepSeek 官方 API；保留 OpenAI 兼容和 Gemini 原生两种接口，供后续 Gemini 反代接入。项目独立于微信摘要仓库。
+<p align="center">
+  <strong>QQ Group Bot · 官方 QQ 群聊受控问答机器人</strong><br>
+  基于 <strong>NoneBot2 2.5</strong> 与 <strong>QQ 官方 API 适配器</strong>，围绕单群白名单、<strong>Cockpit 优先 + DeepSeek 自动容灾</strong>与发送不确定持久暂停打造的工程级常驻服务。
+</p>
 
-## 最新验证结果
+<p align="center">
+  <a href="#怎么保证既稳又不出事故">安全与容灾设计</a> &ensp;·&ensp;
+  <a href="#请求怎么流转">路由图解</a> &ensp;·&ensp;
+  <a href="#快速开始与测试">快速开始</a> &ensp;·&ensp;
+  <a href="docs/continuous-operation.md">常驻运维手册</a> &ensp;·&ensp;
+  <a href="README.en.md">English</a>
+</p>
 
-- 216 项离线测试通过，覆盖真实框架事件分发、接收过滤、群绑定、上下文隔离、重复消息、发送不确定状态、双接口及 DeepSeek 请求格式。
-- QQ 官方 WebSocket 已真实连接；通过一次性口令收到测试群 @ 事件，已绑定一个测试群的官方 group_openid。
-- 更新本机模型密钥后，DeepSeek 独立小请求返回 200；随后群内提问同样返回 200，QQ 发送状态为 submitted，用户确认收到回复。
-- 第五批完成 ECS 单次问答后停止。第八批已在 ECS 安装并启用常驻守护，首次启动和受控服务重启后各完成一次真实回复，用户均确认收到；原网站保持健康且未重启。
+---
 
-操作和凭据维护见 [当前应用配置](docs/current-app-setup.md)。本机故障与验证记录见 [联调结果](docs/live-verification-2026-10-19.md)，服务器结果见 [ECS 验证](docs/ecs-verification-2026-10-19.md)。
+## 怎么保证机器人既能长期跑，又绝不失控刷屏？
 
-第六批加入固定容器守护、持久暂停、脱敏状态、停止后的备份及恢复；第八批已在 ECS 实装并验证服务重启。见 [常驻与运维手册](docs/continuous-operation.md) 和 [第八批云端验收](docs/ecs-continuous-verification-2026-10-19.md)。真实整机重启及长期高峰共存仍未验收。
+生产环境里把机器人放进群聊，最怕的不是“答不好”，而是**失控重发、刷爆额度、或者把同机已有网站拖垮**。这个项目把每一条风险都做成了代码级护栏：
 
-第七批已在独立 Ubuntu 22.04 VM 完成九项真实 systemd/Docker 演练，覆盖守护被 SIGKILL、网站健康异常、受控恢复、暂停不能被重启绕过和真实卷备份恢复。全部使用断网容器与虚构数据，未接入用户 ECS 或真实 QQ/模型。详见 [第七批验收](docs/batch7-verification-2026-10-19.md)。
+| 风险点 | 本项目的硬约束 | 对应工程实现与验证 |
+| :--- | :--- | :--- |
+| **误响应与越权** | 仅响应白名单群的官方 `GroupAtMessageCreateEvent` 纯文本 `@` 提问 | 拒收私聊、普通群聊、附件与引用；一次性口令绑定 `group_openid` |
+| **主模型掉线或超时** | 主路 Cockpit（Tailscale 私网 HTTPS）优先，可回退故障时自动切 DeepSeek 兜底一次并冷却 60 秒 | 已在 ECS 真实断网 90 秒演练中验证主→备→恢复全流程 |
+| **网络超时导致重复发消息** | QQ 业务层每条消息仅提交一次；发送结果未知时持久化 `uncertain` 并**持久暂停** | 即使容器被强杀重启也不会自动重放，等待人工核查后解除 |
+| **聊天隐私与内存泄漏** | SQLite 只保存标识与问题哈希、不存问答原文；上下文仅驻内存（按应用/群/成员隔离 3 轮、15 分钟清理） | 已完成记录保留 30 天、最多 50,000 条；满时拒绝新请求 |
+| **拖垮同机业务网站** | 容器硬限制 256 MiB 内存，配合 `systemd` guardian 守护检测宿主网站健康状态 | 9 项独立 Ubuntu 22.04 SIGKILL / 容器 / 卷备份恢复演练通过 |
 
-## 行为范围
+## 请求怎么流转？
 
-只接收已配置 QQ 应用、明确群名单中的官方 GroupAtMessageCreateEvent，处理纯文本 @ 问答。普通群消息、私聊、附件、引用、其他应用或群、过期消息均不调用模型。通过官方 API 向原群回复，并携带原消息 ID。
+<p align="center">
+  <img src="docs/overview/flow.svg" width="100%" alt="QQ Group Bot 生命周期：白名单限频守门、Cockpit 优先与 DeepSeek 冷却回退、原群提交以及未知状态持久暂停">
+</p>
 
-核心最多配置 5 个群；本机启动器进一步限制为已通过口令验证的一个群。全局同时处理 1 条，忙时忽略新请求；每成员至少间隔 10 秒、每群最多 60 次/小时。短对话按应用、群、成员隔离，最多 3 轮，15 分钟后按访问清理，只在内存中保存。程序暂停或断连时清空上下文。
+- **双协议模型支持**：当前已真实验证 Cockpit（OpenAI 兼容）与官方 DeepSeek（`deepseek-flash`，关闭思考），同时保留 `openai` 与 `gemini` 原生协议接口以便后续接入。
+- **验证覆盖**：Windows 离线测试 **251 项通过**，Linux CI 镜像构建与 9 项真实 Docker / systemd 合成演练通过，并在真实 ECS 环境完成第九批主备切换验收。
 
-SQLite 保存标识及问题的哈希、时间和处理状态，不保存问答原文；哈希不等同于匿名化。已完成记录保留 30 天；发送结果不确定/在途发送记录须保留至核查，不自动过期。最多 50000 条，满时拒绝新请求。单实例锁覆盖运行周期。
+## 快速开始与测试
 
-模型失败不重试、不切换协议。QQ 业务层每条消息只提交一次；适配器自身在令牌失效等情况下可能协议级重发，因此不宣称网络层“恰好一次”。发送结果不确定时持久化 uncertain 并暂停；重启也不重放。此时应停止并核查实际发送结果，保留状态库。
+需要 Python 3.12+（生产部署推荐使用 Docker Compose + `systemd` 守护）：
 
-## 模型配置
+```bash
+# 1. 安装依赖（或使用 requirements.lock）
+pip install -r requirements.lock
 
-| protocol | base_url 示例 | 请求及认证 |
-| --- | --- | --- |
-| openai | https://api.deepseek.com | POST /chat/completions，Authorization: Bearer |
-| openai | https://your-proxy.example/v1 | POST /chat/completions，Authorization: Bearer |
-| gemini | https://your-proxy.example/v1beta | POST /models/{model}:generateContent，x-goog-api-key |
+# 2. 复制配置模板并按本机/云端环境填入非入仓配置
+cp config.deepseek.example.json config.json
 
-DeepSeek 当前实际验证配置见 config.deepseek.example.json：model 为 deepseek-flash，thinking 为 disabled。请求只保留最终文本，接受为空的 tool_calls/function_call 字段，但拒绝实际工具请求；不返回或保存 reasoning_content。接口参数依据 [DeepSeek 官方文档](https://api-docs.deepseek.com/zh-cn/) 和 [思考模式说明](https://api-docs.deepseek.com/zh-cn/guides/thinking_mode/)。
-
-Gemini 模型 ID 使用反代实际提供的别名，尚未进行真实 Gemini 请求。base_url 包含 API 前缀，不包含完整方法路径；除字面本机地址外须 HTTPS。同一次请求只使用选定协议，不自动尝试另一种。只发送文本，关闭工具、流式输出和自动重定向；拒绝空、截断、超大响应及群 @ 标签。最大输出 token 参数为 768。
-
-实际配置和密钥仅在 deploy/private/ 保存，并被 Git 和 Docker 构建上下文忽略。本机可通过 QQ_APP_ID、QQ_APP_SECRET、MODEL_API_KEY 注入凭据；容器使用 QQ_CREDENTIALS_FILE 指定的只读 JSON 文件。QQ_SETTINGS_FILE 指向配置。groups 填官方 group_openid，容器状态目录使用 /var/lib/qq-pilot。
-
-## 离线复现
-
-在独立 Python 3.12 虚拟环境安装 requirements-test.lock：
-
-```powershell
-python -m pip install --require-hashes -r requirements-test.lock
-python -B -m pytest -q -p no:cacheprovider tests
-python -B -m qq_pilot.runtime
+# 3. 运行离线回归测试套件
+pytest
 ```
 
-最后一条在没有 QQ_ENABLE_LIVE=1 时提示未连接并退出。测试使用合成事件和 HTTPX MockTransport，不加载真实凭据。实际本机启动须显式使用 qq_pilot.local --connect，详见当前应用配置。
+真实密钥通过 `scripts/store_qq_secret.py`、`scripts/store_proxy_secret.py` 或受限私有目录管理，**切勿将密钥写入仓库或命令行历史**。
 
-## 资源与部署边界
+> [!NOTE]
+> **范围边界**：本项目独立于 `wechat-assistant` 仓库，不共享聊天内容或执行权限。当前已完成单群常驻、主备切换与容器守护验收；真实整机重启与长期高并发高峰共存仍属后续观测项。
 
-第二批 Windows Python 3.12 合成负载：三轮各 300 条虚构群 @ 消息，整棵进程树峰值 69.05 / 68.98 / 69.11 MiB；实际载荷 Python 进程历史峰值 62.73 / 62.64 / 62.79 MiB。早期仅测启动器的数值已标记无效。
+<details>
+<summary><strong>展开查看：模型协议对照、核心目录与全部验收文档索引</strong></summary>
 
-这些短时测量未包含真实网关、网络 TLS、模型等待和长期负载，不能当作 Linux 容器内存承诺。本机没有 Docker；独立 Linux CI 已完成镜像构建和 216 项测试，并验证容器限制。ECS 实际单次问答通过，约 62 秒、15 个样本中的容器内存峰值为 44.9 MiB，宿主机可用内存最低约 1011 MiB；原网站保持健康、启动时间和重启次数未变。该短时结果不能代替长期与高峰验证。
+### 支持的模型接口协议
 
-第八批正式服务重启后约 183 秒、19 个样本中，机器人容器采样最高 46.7 MiB，守护服务含子进程采样最高约 18.56 MiB；宿主机可用内存最低约 991 MiB，原网站健康且未重启。详细边界见 [第八批云端验收](docs/ecs-continuous-verification-2026-10-19.md)。
+| `protocol` | `base_url` 示例 | 请求方式与认证 |
+| :--- | :--- | :--- |
+| `openai` | `https://api.deepseek.com` | `POST /chat/completions`，`Authorization: Bearer` |
+| `openai` | `https://your-proxy.example/v1` | `POST /chat/completions`，`Authorization: Bearer` |
+| `gemini` | `https://your-proxy.example/v1beta` | `POST /models/{model}:generateContent`，`x-goog-api-key` |
 
-部署与停止方法见 docs/deployment-draft.md；开源项目选择见 docs/upstream-evidence.md。父目录的早期 JavaScript 原型继续保持停用。
+### 核心目录
 
-第五批增加离线配置与状态迁移：`python -B -m qq_pilot.migration export` 在私有目录生成 ECS 配置和去重状态快照，不连接网络；拒绝未完成发送和覆盖目标。服务器使用已验证镜像，不在现有网站机器上构建。步骤见 docs/deployment-draft.md。
+- `qq_pilot/`：核心包（`routing.py` 主备路由、`group.py` 群事件守门、`state.py` SQLite 状态机、`guardian.py` 常驻守护、`credentials.py` 凭据管理、`enroll.py` 口令绑定）
+- `deploy/`：Docker 镜像、离线测试镜像、`compose.yaml` / `compose.cockpit.yaml` 与 `qq-pilot-guard.service`
+- `scripts/`：密钥写入、ECS 只读探针与容器自检脚本
+- `docs/`：从联调到第九批云端容灾的完整验收记录
 
+### 关键文档直达
 
-Cockpit 优先、DeepSeek 故障回退的配置和验收步骤见 [模型路由](docs/cockpit-routing.md)。默认未配置 cockpit 时继续沿用当前单模型；实际是否已上线以部署验收记录为准。
+- [当前应用配置与凭据维护](docs/current-app-setup.md)
+- [常驻与运维手册](docs/continuous-operation.md)
+- [第九批：Cockpit 优先与 DeepSeek 回退云端验收](docs/cockpit-deployment-2026-10-19.md)
+- [第八批：ECS 常驻实装与重启验收](docs/ecs-continuous-verification-2026-10-19.md)
+- [第七批：Ubuntu 22.04 守护与恢复演练](docs/batch7-verification-2026-10-19.md)
 
-第九批已完成云端主模型、真实私网入口故障回退及恢复后三段群内验收；当前资源和已验证边界见 [第九批部署验收](docs/cockpit-deployment-2026-10-19.md)。
+</details>
+
+---
+
+[应用配置](docs/current-app-setup.md) · [运维手册](docs/continuous-operation.md) · [第九批容灾验收](docs/cockpit-deployment-2026-10-19.md) · [English](README.en.md)

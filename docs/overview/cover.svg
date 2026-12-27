@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1250" height="410" viewBox="0 0 1250 410" role="img" aria-labelledby="qqg-title qqg-desc">
+<title id="qqg-title">官方 QQ 群聊问答机器人 · QQ Group Bot</title>
+<desc id="qqg-desc">基于 NoneBot2 与 QQ 官方 API 的受控纯文本 @ 问答机器人，支持 Cockpit 优先与 DeepSeek 自动回退、防重暂停与 ECS 守护。</desc>
+<defs>
+  <linearGradient id="qqg-bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#0b1026"/>
+    <stop offset="55%" stop-color="#151938"/>
+    <stop offset="100%" stop-color="#11152c"/>
+  </linearGradient>
+  <radialGradient id="qqg-halo" cx="76%" cy="48%" r="50%">
+    <stop offset="0%" stop-color="#6366f1" stop-opacity="0.34"/>
+    <stop offset="100%" stop-color="#11152c" stop-opacity="0"/>
+  </radialGradient>
+  <pattern id="qqg-dots" width="24" height="24" patternUnits="userSpaceOnUse">
+    <circle cx="4" cy="4" r="1.15" fill="#a5b4fc" opacity="0.22"/>
+  </pattern>
+  <clipPath id="qqg-clip"><rect width="1250" height="410" rx="24"/></clipPath>
+</defs>
+
+<g clip-path="url(#qqg-clip)" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif">
+  <rect width="1250" height="410" fill="url(#qqg-bg)"/>
+  <rect width="1250" height="410" fill="url(#qqg-halo)"/>
+  <rect x="640" y="0" width="610" height="410" fill="url(#qqg-dots)"/>
+
+  <g transform="translate(60, 48)">
+    <rect width="48" height="48" rx="14" fill="#818cf8"/>
+    <g fill="none" stroke="#0d1129" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="11" y="13" width="26" height="20" rx="6"/>
+      <path d="M18 33l-3 5 7-5"/>
+      <circle cx="19" cy="23" r="1.5" fill="#0d1129"/>
+      <circle cx="29" cy="23" r="1.5" fill="#0d1129"/>
+    </g>
+    <text x="64" y="23" font-size="22" font-weight="700" fill="#eef2ff">QQ Group Bot · 官方接入受控问答</text>
+    <text x="64" y="44" font-size="14" font-weight="500" fill="#a5b4fc">NoneBot2 2.5 · QQ Official API · Python · Docker / systemd</text>
+  </g>
+
+  <text x="60" y="170" font-size="44" font-weight="800" fill="#f8fafc" letter-spacing="-0.8">稳健、容灾、不越界</text>
+  <text x="60" y="226" font-size="38" font-weight="700" fill="#a5b4fc" letter-spacing="-0.6">QQ 官方 API 群聊 @ 问答机器人</text>
+
+  <text x="60" y="278" font-size="17" fill="#cbd5e1">只响应白名单群的官方 @ 纯文本提问，不存聊天原文，发送不确定即持久暂停防重发。</text>
+  <text x="60" y="306" font-size="15.5" fill="#94a3b8">主路 Cockpit 私网模型优先，故障自动切 DeepSeek 备用并冷却恢复；251 项离线测试通过。</text>
+
+  <g transform="translate(60, 340)">
+    <rect width="114" height="30" rx="15" fill="#1b2047" stroke="#4f56a3" stroke-width="1"/>
+    <text x="57" y="20" font-size="12.5" font-weight="600" fill="#c7d2fe" text-anchor="middle">QQ 官方协议</text>
+    <rect x="124" width="124" height="30" rx="15" fill="#1b2047" stroke="#4f56a3" stroke-width="1"/>
+    <text x="186" y="20" font-size="12.5" font-weight="600" fill="#c7d2fe" text-anchor="middle">双模型自动容灾</text>
+    <rect x="258" width="126" height="30" rx="15" fill="#162938" stroke="#2c6b7a" stroke-width="1"/>
+    <text x="321" y="20" font-size="12.5" font-weight="600" fill="#67e8f9" text-anchor="middle">不确定态停机保护</text>
+    <rect x="394" width="124" height="30" rx="15" fill="#1f1b3d" stroke="#624ca3" stroke-width="1"/>
+    <text x="456" y="20" font-size="12.5" font-weight="600" fill="#ddd6fe" text-anchor="middle">251 项测试通过</text>
+  </g>
+
+  <!-- Right Side: Reliability Metrics Cards -->
+  <g transform="translate(722, 46)">
+    <rect width="468" height="96" rx="16" fill="#161b3a" stroke="#434b8c" stroke-width="1.2"/>
+    <rect x="16" y="16" width="6" height="64" rx="3" fill="#818cf8"/>
+    <text x="36" y="36" font-size="14" font-weight="700" fill="#c7d2fe">双路模型容灾 · Cockpit → DeepSeek</text>
+    <text x="36" y="61" font-size="13.5" fill="#e2e8f0">主路经 Tailscale 私网调用，失败自动切换备用并冷却 60 秒</text>
+    <text x="36" y="83" font-size="12.5" fill="#94a3b8">同时保留 OpenAI 兼容与 Gemini 原生双协议接口</text>
+  </g>
+
+  <g transform="translate(722, 157)">
+    <rect width="468" height="96" rx="16" fill="#142238" stroke="#2d5f7d" stroke-width="1.2"/>
+    <rect x="16" y="16" width="6" height="64" rx="3" fill="#38bdf8"/>
+    <text x="36" y="36" font-size="14" font-weight="700" fill="#7dd3fc">状态机与隐私保护 · 只存哈希不存原文</text>
+    <text x="36" y="61" font-size="13.5" fill="#e2e8f0">单并发、10 秒/人限频、60 次/群·时；上下文仅驻内存 3 轮</text>
+    <text x="36" y="83" font-size="12.5" fill="#94a3b8">发送结果未知即写入 uncertain 并持久暂停，重启不重放</text>
+  </g>
+
+  <g transform="translate(722, 268)">
+    <rect width="468" height="96" rx="16" fill="#1d1938" stroke="#5a4594" stroke-width="1.2"/>
+    <rect x="16" y="16" width="6" height="64" rx="3" fill="#a78bfa"/>
+    <text x="36" y="36" font-size="14" font-weight="700" fill="#ddd6fe">ECS 受控常驻 · 保护同机业务网站</text>
+    <text x="36" y="61" font-size="13.5" fill="#e2e8f0">256 MiB 内存上限 + systemd guardian 守护与卷备份恢复</text>
+    <text x="36" y="83" font-size="12.5" fill="#94a3b8">9 项独立 Ubuntu 22.04 容器/SIGKILL 合成故障演练通过</text>
+  </g>
+</g>
+</svg>
