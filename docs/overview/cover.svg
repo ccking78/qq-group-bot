@@ -37,8 +37,8 @@
   <text x="60" y="170" font-size="44" font-weight="800" fill="#f8fafc" letter-spacing="-0.8">稳健、容灾、不越界</text>
   <text x="60" y="226" font-size="38" font-weight="700" fill="#a5b4fc" letter-spacing="-0.6">QQ 官方 API 群聊 @ 问答机器人</text>
 
-  <text x="60" y="278" font-size="17" fill="#cbd5e1">只响应白名单群的官方 @ 纯文本提问，不存聊天原文，发送不确定即持久暂停防重发。</text>
-  <text x="60" y="306" font-size="15.5" fill="#94a3b8">主路 Cockpit 私网模型优先，故障自动切 DeepSeek 备用并冷却恢复；251 项离线测试通过。</text>
+  <text x="60" y="278" font-size="16.5" fill="#cbd5e1">只响应白名单群官方 @ 提问，不存原文，发送未知即持久暂停。</text>
+  <text x="60" y="306" font-size="15" fill="#94a3b8">主路 Cockpit 优先、故障自动切 DeepSeek 备用；251 项测试通过。</text>
 
   <g transform="translate(60, 340)">
     <rect width="114" height="30" rx="15" fill="#1b2047" stroke="#4f56a3" stroke-width="1"/>
